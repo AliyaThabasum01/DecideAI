@@ -1,504 +1,421 @@
 
-import json
-import os
-from datetime import datetime
-
-import plotly.express as px
 import streamlit as st
+import plotly.express as px
+import pandas as pd
+import json
+from datetime import datetime
 from google import genai
 
-
-# --------------------------------------------------
-# PAGE CONFIGURATION
-# --------------------------------------------------
-
+# ---------------- PAGE CONFIG ----------------
 st.set_page_config(
-    page_title="DecideAI | Think Clearly",
+    page_title="DecideAI | Decision Intelligence",
     page_icon="🧠",
-    layout="wide",
-    initial_sidebar_state="expanded"
+    layout="wide"
 )
 
-# --------------------------------------------------
-# CUSTOM DESIGN
-# --------------------------------------------------
-
+# ---------------- CUSTOM DESIGN ----------------
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 
 html, body, [class*="css"] {
-    font-family: 'Inter', sans-serif;
+    font-family: 'DM Sans', sans-serif;
 }
-
 .stApp {
-    background: #090b14;
-    color: #f5f5fa;
+    background: #090B12;
+    color: #F5F5FA;
 }
-
-[data-testid="stSidebar"] {
-    background: #101321;
-    border-right: 1px solid #252a40;
+section[data-testid="stSidebar"] {
+    background: #10131F;
+    border-right: 1px solid #252A3B;
 }
-
 .hero {
-    padding: 28px;
-    border: 1px solid #34304f;
-    border-radius: 18px;
-    background: linear-gradient(120deg, #17172c, #111b30);
+    padding: 32px;
+    border: 1px solid #292D43;
+    border-radius: 22px;
+    background: linear-gradient(120deg, #17172C, #101B2B);
     margin-bottom: 25px;
 }
-
 .hero h1 {
-    font-size: 42px;
-    font-weight: 800;
-    margin-bottom: 5px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 43px;
+    margin: 0;
+    color: #FFFFFF;
 }
-
 .hero p {
-    color: #a7a9c5;
+    color: #A8AEC5;
     font-size: 16px;
 }
-
+.metric-card {
+    background: #141827;
+    border: 1px solid #292F45;
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 10px;
+}
+.metric-label {
+    color: #9CA5BE;
+    font-size: 13px;
+}
+.metric-value {
+    font-size: 27px;
+    font-weight: 700;
+    color: #B7A5FF;
+}
 .section-title {
-    font-size: 22px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 23px;
     font-weight: 700;
     margin-top: 20px;
 }
-
-.metric-card {
-    background: #15192a;
-    border: 1px solid #292f49;
-    border-radius: 14px;
-    padding: 18px;
-    text-align: center;
-}
-
-.metric-number {
-    font-size: 30px;
-    font-weight: 800;
-    color: #a78bfa;
-}
-
-.metric-label {
-    color: #a6abc4;
-    font-size: 13px;
-}
-
 div.stButton > button {
-    background: linear-gradient(90deg, #7657e8, #9b69ed);
+    background: linear-gradient(90deg, #7957F5, #4C8DFF);
     color: white;
     border: none;
     border-radius: 10px;
     font-weight: 700;
     min-height: 45px;
 }
-
 div.stButton > button:hover {
-    border: 1px solid #c4b5fd;
+    border: 1px solid #B7A5FF;
     color: white;
-}
-
-div[data-testid="stForm"] {
-    background: #111525;
-    border: 1px solid #292f49;
-    border-radius: 15px;
-    padding: 20px;
-}
-
-.stTextInput input, .stTextArea textarea {
-    background: #171c2d;
-    color: white;
-}
-
-hr {
-    border-color: #292f49;
 }
 </style>
 """, unsafe_allow_html=True)
 
+# ---------------- SESSION STATE ----------------
+if "history" not in st.session_state:
+    st.session_state.history = []
 
-# --------------------------------------------------
-# SESSION STATE
-# --------------------------------------------------
+if "analysis" not in st.session_state:
+    st.session_state.analysis = ""
 
-if "result" not in st.session_state:
-    st.session_state.result = None
-
-if "decision_history" not in st.session_state:
-    st.session_state.decision_history = []
-
-
-# --------------------------------------------------
-# SIDEBAR
-# --------------------------------------------------
-
+# ---------------- SIDEBAR ----------------
 with st.sidebar:
     st.markdown("## 🧠 DecideAI")
-    st.caption("Your personal decision intelligence platform")
+    st.caption("DECISION INTELLIGENCE")
     st.divider()
 
-    page = st.radio(
-        "NAVIGATION",
-        ["Decision Studio", "About DecideAI"]
+    st.markdown("### AI Configuration")
+    api_key = st.text_input(
+        "Gemini API Key",
+        type="password",
+        help="Your key is used for this session only. Do not share it."
     )
 
+    st.caption("Get an API key from Google AI Studio.")
+    st.markdown("[Open Google AI Studio](https://aistudio.google.com/apikey)")
+
     st.divider()
-    st.caption("THINK CLEARLY. CHOOSE CONFIDENTLY.")
-    st.caption("Version 1.0 | MVP")
+    st.markdown("### How it works")
+    st.write("1. Describe your decision.")
+    st.write("2. Add the options.")
+    st.write("3. Set your priorities.")
+    st.write("4. Compare scores.")
+    st.write("5. Get AI insights.")
 
+    st.divider()
+    st.caption("DecideAI • Think Clearly. Choose Confidently.")
 
-# --------------------------------------------------
-# HEADER
-# --------------------------------------------------
-
+# ---------------- HEADER ----------------
 st.markdown("""
 <div class="hero">
-    <h1>Decide<span style="color:#a78bfa;">AI</span></h1>
-    <p>Turn complicated choices into clear, confident decisions.</p>
+    <h1>Think Clearly. Choose Confidently.</h1>
+    <p>Your personal decision intelligence workspace.
+    Compare possibilities, understand trade-offs, and make informed choices.</p>
 </div>
 """, unsafe_allow_html=True)
 
+# ---------------- DECISION INPUT ----------------
+st.markdown('<div class="section-title">01 / Your Decision</div>',
+            unsafe_allow_html=True)
 
-# --------------------------------------------------
-# DECISION STUDIO
-# --------------------------------------------------
+decision = st.text_input(
+    "What are you trying to decide?",
+    placeholder="Example: Which laptop should I buy?"
+)
 
-if page == "Decision Studio":
+context = st.text_area(
+    "Additional context",
+    placeholder="Tell us about your situation, budget, goals, or limitations...",
+    height=90
+)
 
-    st.markdown("### ✨ What decision are you trying to make?")
-    st.write(
-        "Describe your situation, compare your options, "
-        "and let DecideAI help you understand the trade-offs."
-    )
+# ---------------- OPTIONS ----------------
+st.markdown('<div class="section-title">02 / Compare Your Options</div>',
+            unsafe_allow_html=True)
 
-    with st.form("decision_form"):
+st.caption("Enter at least two options. You can leave the remaining fields blank.")
 
-        decision_title = st.text_input(
-            "Decision title",
-            placeholder="Example: Which laptop should I buy?"
+option_names = []
+option_names.append(st.text_input("Option 1", "Option A"))
+option_names.append(st.text_input("Option 2", "Option B"))
+option_names.append(st.text_input("Option 3 (optional)", ""))
+option_names.append(st.text_input("Option 4 (optional)", ""))
+
+options = [name.strip() for name in option_names if name.strip()]
+
+# ---------------- PRIORITIES ----------------
+st.markdown('<div class="section-title">03 / Set Your Priorities</div>',
+            unsafe_allow_html=True)
+
+st.caption("Choose how important each factor is to you.")
+
+criteria = {
+    "Cost / Affordability": 5,
+    "Quality": 5,
+    "Time / Convenience": 5,
+    "Ease of Use": 5,
+    "Long-term Value": 5
+}
+
+weights = {}
+weight_columns = st.columns(5)
+
+for i, (criterion, default) in enumerate(criteria.items()):
+    with weight_columns[i]:
+        weights[criterion] = st.slider(
+            criterion,
+            min_value=1,
+            max_value=10,
+            value=default,
+            key=f"weight_{i}"
         )
 
-        situation = st.text_area(
-            "Describe your situation",
-            placeholder="Explain what you are deciding and what matters to you...",
-            height=100
-        )
+# ---------------- OPTION RATINGS ----------------
+st.markdown('<div class="section-title">04 / Rate Each Option</div>',
+            unsafe_allow_html=True)
 
-        st.markdown("#### Your options")
+st.caption("Rate each option from 1 (poor) to 10 (excellent) for every factor.")
 
-        number_of_options = st.selectbox(
-            "How many options do you want to compare?",
-            [2, 3],
-            index=0
-        )
+ratings = {}
 
-        option_names = []
-        option_descriptions = []
+if len(options) >= 2:
+    for option_index, option in enumerate(options):
+        with st.expander(f"📌 {option}", expanded=(option_index == 0)):
+            ratings[option] = {}
+            cols = st.columns(5)
 
-        for i in range(number_of_options):
-            st.markdown(f"**Option {i + 1}**")
-
-            name = st.text_input(
-                f"Option {i + 1} name",
-                placeholder=f"Example: Option {i + 1}",
-                key=f"option_name_{i}"
-            )
-
-            description = st.text_area(
-                f"Details about Option {i + 1}",
-                placeholder="Add price, features, benefits or other details...",
-                height=75,
-                key=f"option_description_{i}"
-            )
-
-            option_names.append(name)
-            option_descriptions.append(description)
-
-        st.divider()
-        st.markdown("#### 🎯 Set your priorities")
-        st.caption("Choose how important each factor is to your decision.")
-
-        priority_columns = st.columns(4)
-
-        criteria = [
-            "Affordability",
-            "Quality",
-            "Long-term value",
-            "Convenience"
-        ]
-
-        weights = {}
-
-        for i, criterion in enumerate(criteria):
-            with priority_columns[i]:
-                weights[criterion] = st.slider(
-                    criterion,
-                    min_value=1,
-                    max_value=10,
-                    value=5,
-                    key=f"weight_{criterion}"
-                )
-
-        st.divider()
-        st.markdown("#### 📊 Rate each option")
-        st.caption(
-            "Give each option a score from 1 (poor) to 10 (excellent) "
-            "for every factor. Use the same standards for all options."
-        )
-
-        ratings = {}
-
-        for i in range(number_of_options):
-            st.markdown(f"**{option_names[i] or f'Option {i + 1}'}**")
-
-            rating_columns = st.columns(4)
-            ratings[i] = {}
-
-            for j, criterion in enumerate(criteria):
-                with rating_columns[j]:
-                    ratings[i][criterion] = st.slider(
+            for i, criterion in enumerate(criteria.keys()):
+                with cols[i]:
+                    ratings[option][criterion] = st.slider(
                         criterion,
                         min_value=1,
                         max_value=10,
                         value=5,
-                        key=f"rating_{i}_{criterion}"
+                        key=f"rating_{option_index}_{i}"
                     )
+else:
+    st.info("Enter at least two options to start comparing.")
 
-        submitted = st.form_submit_button(
-            "✨ Analyze My Decision",
-            use_container_width=True
+# ---------------- SCORING ENGINE ----------------
+def calculate_scores(options, ratings, weights):
+    total_weight = sum(weights.values())
+    results = {}
+
+    for option in options:
+        weighted_total = sum(
+            ratings[option][criterion] * weights[criterion]
+            for criterion in weights
         )
+        score = weighted_total / total_weight if total_weight else 0
+        results[option] = round(score, 2)
 
+    return results
 
-    # --------------------------------------------------
-    # ANALYSIS
-    # --------------------------------------------------
+# ---------------- RESULTS ----------------
+st.markdown('<div class="section-title">05 / Decision Intelligence</div>',
+            unsafe_allow_html=True)
 
-    if submitted:
+if st.button("⚡ Analyze My Decision", use_container_width=True):
 
-        if not decision_title.strip():
-            st.error("Please enter a decision title.")
+    if not decision.strip():
+        st.error("Please describe your decision first.")
+    elif len(options) < 2:
+        st.error("Please enter at least two options.")
+    else:
+        scores = calculate_scores(options, ratings, weights)
+        winner = max(scores, key=scores.get)
 
-        elif not situation.strip():
-            st.error("Please describe your situation.")
+        st.session_state.scores = scores
+        st.session_state.winner = winner
+        st.session_state.analysis = ""
 
-        elif any(not name.strip() for name in option_names):
-            st.error("Please enter a name for every option.")
+        st.success("Your comparison is ready!")
 
+# ---------------- DISPLAY SCORES ----------------
+if "scores" in st.session_state:
+    scores = st.session_state.scores
+    winner = st.session_state.winner
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.markdown(f"""
+        <div class="metric-card">
+            <div class="metric-label">TOP SCORING OPTION</div>
+            <div class="metric-value">{winner}</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with col2:
+        st.markdown(f"""
+        <div class="metric-card">
+            <div class="metric-label">WEIGHTED SCORE</div>
+            <div class="metric-value">{scores[winner]}/10</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with col3:
+        st.markdown(f"""
+        <div class="metric-card">
+            <div class="metric-label">OPTIONS COMPARED</div>
+            <div class="metric-value">{len(scores)}</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("### 📊 Option Score Comparison")
+
+    chart_data = pd.DataFrame({
+        "Option": list(scores.keys()),
+        "Score": list(scores.values())
+    })
+
+    fig = px.bar(
+        chart_data,
+        x="Option",
+        y="Score",
+        text="Score",
+        range_y=[0, 10],
+        color="Score",
+        color_continuous_scale=["#5141A8", "#9B83FF", "#55B8FF"]
+    )
+
+    fig.update_layout(
+        paper_bgcolor="#090B12",
+        plot_bgcolor="#090B12",
+        font_color="#E9EAF5",
+        yaxis_title="Weighted score out of 10",
+        xaxis_title="",
+        coloraxis_showscale=False
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+    st.markdown("### 📋 Detailed Comparison")
+
+    comparison = pd.DataFrame(ratings).T
+    comparison["Weighted Score"] = pd.Series(scores)
+    st.dataframe(comparison, use_container_width=True)
+
+    # ---------------- AI ANALYSIS ----------------
+    st.markdown("### 🤖 AI Decision Advisor")
+
+    if st.button("✨ Generate AI Recommendation", use_container_width=True):
+
+        if not api_key.strip():
+            st.warning("Enter your Gemini API key in the sidebar to use AI analysis.")
         else:
-            total_weight = sum(weights.values())
+            try:
+                client = genai.Client(api_key=api_key)
 
-            scores = {}
+                prompt = f"""
+You are DecideAI, an intelligent and balanced decision advisor.
 
-            for i, name in enumerate(option_names):
-                weighted_score = sum(
-                    ratings[i][criterion] * weights[criterion]
-                    for criterion in criteria
-                ) / total_weight
+USER'S DECISION:
+{decision}
 
-                scores[name] = round(weighted_score, 2)
+ADDITIONAL CONTEXT:
+{context if context else "No additional context provided."}
 
-            ranked_options = sorted(
-                scores.items(),
-                key=lambda item: item[1],
-                reverse=True
-            )
+OPTIONS AND RATINGS:
+{json.dumps(ratings, indent=2)}
 
-            st.session_state.result = {
-                "title": decision_title,
-                "situation": situation,
-                "options": option_names,
-                "descriptions": option_descriptions,
-                "weights": weights,
-                "ratings": ratings,
-                "scores": scores,
-                "ranking": ranked_options
-            }
+USER PRIORITY WEIGHTS:
+{json.dumps(weights, indent=2)}
 
-    # --------------------------------------------------
-    # DISPLAY RESULTS
-    # --------------------------------------------------
+MATHEMATICAL SCORES:
+{json.dumps(scores, indent=2)}
 
-    if st.session_state.result:
+TOP SCORING OPTION:
+{winner}
 
-        result = st.session_state.result
+Provide a useful decision report with these sections:
 
-        st.divider()
-        st.markdown("## 📈 Your Decision Analysis")
+1. EXECUTIVE SUMMARY
+2. OPTION-BY-OPTION COMPARISON
+3. KEY ADVANTAGES AND DISADVANTAGES
+4. POTENTIAL RISKS AND HIDDEN TRADE-OFFS
+5. WHAT-IF ANALYSIS: Explain how changing priorities could change the result.
+6. FINAL RECOMMENDATION: Explain whether the highest-scoring option is a sensible choice and why.
+7. IMPORTANT UNCERTAINTIES: Mention information that is missing.
 
-        first_option, first_score = result["ranking"][0]
-
-        metric_columns = st.columns(3)
-
-        with metric_columns[0]:
-            st.markdown(
-                f'<div class="metric-card">'
-                f'<div class="metric-number">{len(result["options"])}</div>'
-                f'<div class="metric-label">Options compared</div>'
-                f'</div>',
-                unsafe_allow_html=True
-            )
-
-        with metric_columns[1]:
-            st.markdown(
-                f'<div class="metric-card">'
-                f'<div class="metric-number">{first_score}/10</div>'
-                f'<div class="metric-label">Highest weighted score</div>'
-                f'</div>',
-                unsafe_allow_html=True
-            )
-
-        with metric_columns[2]:
-            st.markdown(
-                f'<div class="metric-card">'
-                f'<div class="metric-number">AI</div>'
-                f'<div class="metric-label">Reasoning assistant</div>'
-                f'</div>',
-                unsafe_allow_html=True
-            )
-
-        st.markdown("### 🏆 Weighted Score Comparison")
-
-        chart_data = {
-            "Option": list(result["scores"].keys()),
-            "Score": list(result["scores"].values())
-        }
-
-        fig = px.bar(
-            chart_data,
-            x="Option",
-            y="Score",
-            color="Score",
-            color_continuous_scale=["#5551a8", "#a78bfa"],
-            range_y=[0, 10],
-            text_auto=".2f"
-        )
-
-        fig.update_layout(
-            paper_bgcolor="#090b14",
-            plot_bgcolor="#090b14",
-            font_color="#eeeeff",
-            showlegend=False,
-            yaxis_title="Weighted score out of 10",
-            xaxis_title=""
-        )
-
-        st.plotly_chart(fig, use_container_width=True)
-
-        st.markdown("### 🧠 AI Decision Advisor")
-
-        if st.button("Generate AI Recommendation", use_container_width=True):
-
-            api_key = st.secrets.get("GEMINI_API_KEY", None)
-
-            if not api_key:
-                st.error(
-                    "Gemini API key is missing. "
-                    "We'll add it securely before deployment."
-                )
-
-            else:
-                try:
-                    client = genai.Client(api_key=api_key)
-
-                    prompt = f"""
-You are DecideAI, an objective decision-support assistant.
-
-DECISION:
-{result['title']}
-
-SITUATION:
-{result['situation']}
-
-OPTIONS AND DETAILS:
-{json.dumps(result['descriptions'], indent=2)}
-
-WEIGHTED SCORES:
-{json.dumps(result['scores'], indent=2)}
-
-USER PRIORITIES:
-{json.dumps(result['weights'], indent=2)}
-
-USER RATINGS:
-{json.dumps(result['ratings'], indent=2)}
-
-Please provide:
-
-1. A clear comparison of all options.
-2. Benefits and drawbacks of each option.
-3. Possible risks and hidden considerations.
-4. Which option has the highest mathematical score.
-5. Your reasoned recommendation based on the user's priorities.
-6. What could change the recommendation.
-7. Any missing information that could affect the decision.
-
-Be balanced, practical and transparent.
-Do not invent facts that are not provided.
-Explain uncertainty where necessary.
-Do not present your recommendation as a guaranteed answer.
+Be honest. Do not invent facts about the options.
+Explain that scores are based on user-entered ratings.
+Do not present the recommendation as a guaranteed or objectively correct answer.
 """
 
-                    with st.spinner("DecideAI is thinking through your options..."):
+                with st.spinner("DecideAI is analyzing your options..."):
+                    response = client.models.generate_content(
+                        model="gemini-2.5-flash",
+                        contents=prompt
+                    )
 
-                        response = client.models.generate_content(
-                            model="gemini-2.5-flash",
-                            contents=prompt
-                        )
+                st.session_state.analysis = response.text or "No response was returned."
 
-                    st.session_state.ai_analysis = response.text
+            except Exception as error:
+                st.error(f"AI analysis failed: {error}")
 
-                except Exception as error:
-                    st.error(f"AI analysis failed: {error}")
+    if st.session_state.analysis:
+        st.markdown(st.session_state.analysis)
 
-        if "ai_analysis" in st.session_state:
-            st.markdown(st.session_state.ai_analysis)
-
-        st.info(
-            f"Your highest mathematical score is **{first_option}**. "
-            "The AI analysis can explain trade-offs, but the final "
-            "decision is always yours."
+        st.download_button(
+            "⬇️ Download AI Report",
+            data=st.session_state.analysis,
+            file_name="DecideAI_Report.txt",
+            mime="text/plain"
         )
 
-        if st.button("💾 Save This Decision"):
-            record = {
-                "title": result["title"],
-                "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                "scores": result["scores"]
-            }
+    # ---------------- SAVE HISTORY ----------------
+    if st.button("💾 Save This Decision"):
+        record = {
+            "decision": decision,
+            "options": scores,
+            "winner": winner,
+            "date": datetime.now().strftime("%Y-%m-%d %H:%M")
+        }
 
-            st.session_state.decision_history.append(record)
+        st.session_state.history.append(record)
+        st.success("Decision saved in this session!")
 
-            st.success("Decision saved in this session!")
+# ---------------- HISTORY ----------------
+st.divider()
+st.markdown('<div class="section-title">06 / Decision History</div>',
+            unsafe_allow_html=True)
 
+if st.session_state.history:
+    for item in reversed(st.session_state.history):
+        with st.expander(f"🧠 {item['decision']} — {item['date']}"):
+            st.write("**Top scoring option:**", item["winner"])
+            st.json(item["options"])
 
-# --------------------------------------------------
-# ABOUT PAGE
-# --------------------------------------------------
+    history_json = json.dumps(
+        st.session_state.history,
+        indent=2
+    )
 
-elif page == "About DecideAI":
+    st.download_button(
+        "Download Decision History",
+        data=history_json,
+        file_name="decideai_history.json",
+        mime="application/json"
+    )
+else:
+    st.caption("Your saved decisions will appear here during this session.")
 
-    st.markdown("## About DecideAI")
-
-    st.write("""
-    DecideAI is an AI-powered decision intelligence application
-    designed to help people make more informed choices.
-
-    Instead of simply telling users what to choose, DecideAI
-    combines mathematical scoring and AI reasoning to explain
-    the benefits, drawbacks, risks and trade-offs of different options.
-    """)
-
-    st.markdown("### Core capabilities")
-
-    st.markdown("""
-    - **Smart comparison:** Compare multiple choices.
-    - **Weighted scoring:** Evaluate options using personal priorities.
-    - **AI reasoning:** Understand advantages and disadvantages.
-    - **Risk analysis:** Identify possible risks and missing information.
-    - **Decision support:** Make choices with greater clarity.
-    """)
-
-    st.divider()
-
-    st.caption("DecideAI | Think Clearly. Choose Confidently.")
+# ---------------- FOOTER ----------------
+st.divider()
+st.markdown(
+    "<center style='color:#777F98'>DECIDEAI • THINK CLEARLY. CHOOSE CONFIDENTLY.</center>",
+    unsafe_allow_html=True
+)
